@@ -93,6 +93,8 @@
   --color-bad-ink: var(--bad-ink);
 }
 @layer base {
+  /* Grid items may shrink below their content, so long text wraps instead of widening the page. */
+  .grid > * { min-width: 0; }
   * { @apply border-border outline-ring/50; }
   body { @apply bg-background text-foreground font-sans antialiased; }
   h1, h2, h3 { @apply font-display tracking-tight text-balance; }
