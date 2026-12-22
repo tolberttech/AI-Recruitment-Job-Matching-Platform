@@ -35,19 +35,18 @@ export function SignOut() {
   return <button className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground" onClick={async () => { await authClient.signOut(); router.push("/"); router.refresh(); }}><LogOut className="size-4" aria-hidden />Sign out</button>;
 }
 
+function Item({ href, text, Icon, exact, onGo }: { href: string; text: string; Icon: typeof Bell; exact?: boolean; onGo?: () => void }) {
+  const path = usePathname(), on = path === href || (!exact && path.startsWith(`${href}/`));
+  return <Link href={href} onClick={onGo} aria-current={on ? "page" : undefined} className={cn("flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors", on ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground")}><Icon className="size-4 shrink-0" aria-hidden />{text}</Link>;
+}
 function Links({ kind, onGo }: { kind: NavKind; onGo?: () => void }) {
-  const path = usePathname();
   const items = NAV[kind], root = items[0][0];
-  const Item = ({ href, text, Icon }: { href: string; text: string; Icon: typeof Bell }) => {
-    const on = href === root ? path === href : path === href || path.startsWith(`${href}/`);
-    return <Link href={href} onClick={onGo} aria-current={on ? "page" : undefined} className={cn("flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors", on ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground")}><Icon className="size-4 shrink-0" aria-hidden />{text}</Link>;
-  };
   return (
     <nav aria-label="Main" className="grid gap-0.5">
-      {items.map(([href, text, Icon]) => <Item key={href} {...{ href, text, Icon }} />)}
+      {items.map(([href, text, Icon]) => <Item key={href} {...{ href, text, Icon, onGo }} exact={href === root} />)}
       <div className="my-2 border-t" />
-      {kind !== "admin" && <Item href="/support" text="Support" Icon={LifeBuoy} />}
-      <Item href="/settings" text="Account settings" Icon={Settings} />
+      {kind !== "admin" && <Item href="/support" text="Support" Icon={LifeBuoy} onGo={onGo} />}
+      <Item href="/settings" text="Account settings" Icon={Settings} onGo={onGo} />
       <SignOut />
     </nav>
   );

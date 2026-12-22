@@ -6,6 +6,7 @@ import type { StageKind } from "@/domain/labels";
 import { action, str, type Data } from "@/server/action";
 import { moveStage, orgApplication, sendMessage, updateStages } from "@/server/applications";
 import { draftJob, interviewKit, screenApplication } from "@/server/assistants";
+import { insights, orgMetrics } from "@/server/analytics";
 import { audit } from "@/server/audit";
 import { requireFeature } from "@/server/billing";
 import { candidateForOrg } from "@/server/candidates";
@@ -140,3 +141,8 @@ async function agency() { const c = await requireOrg("RECRUITER"); if (c.org.typ
 export const clientAction = action(async (d) => { const c = await agency(); await saveClient(c.org.id, c.ent, d, str(d.id) || undefined); return "Client saved."; });
 export const placementAction = action(async (d) => { const c = await agency(); await recordPlacement(c.org.id, str(d.applicationId), d); return "Placement recorded."; });
 export const feeAction = action(async (d) => { const c = await agency(); await setFeeStatus(c.org.id, str(d.id), z.enum(["PENDING", "INVOICED", "PAID", "WAIVED"]).parse(d.feeStatus) as FeeStatus); return "Fee status updated."; });
+export const insightsAction = action(async (d) => {
+  const c = await requireOrg("RECRUITER");
+  requireFeature(c.ent, "advancedAnalytics", "Advanced analytics");
+  return { data: await insights(c.user.id, c.org.id, await orgMetrics(c.org.id, z.coerce.number().int().min(7).max(365).catch(90).parse(d.days))) };
+});

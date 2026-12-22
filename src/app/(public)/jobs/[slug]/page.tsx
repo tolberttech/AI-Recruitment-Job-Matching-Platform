@@ -22,6 +22,7 @@ export async function generateMetadata({ params }: PageProps<"/jobs/[slug]">): P
   const j = await load((await params).slug);
   return j?.status === "PUBLISHED" ? { title: `${j.title} at ${j.org.name}`, description: j.description.slice(0, 160) } : { title: "Job", robots: { index: false } };
 }
+const Block = ({ title, text }: { title: string; text: string }) => (text ? <section><h2 className="mb-2 text-xl font-semibold">{title}</h2><Lines text={text} /></section> : null);
 export default async function Page({ params, searchParams }: PageProps<"/jobs/[slug]">) {
   const [{ slug }, q, user] = await Promise.all([params, searchParams, currentUser()]);
   const job = await load(slug);
@@ -37,7 +38,6 @@ export default async function Page({ params, searchParams }: PageProps<"/jobs/[s
   const [match, ent, similar] = await Promise.all([p?.skills.length ? matchOne(p, job) : null, user && p ? entitlements({ userId: user.id }) : null, live ? similarJobs(job.id) : []]);
   const source = typeof q.source === "string" ? q.source : "search", pay = salaryText(job);
   const ld = live ? { "@context": "https://schema.org", "@type": "JobPosting", title: job.title, description: job.description, datePosted: job.publishedAt, validThrough: job.expiresAt, employmentType: { FULL_TIME: "FULL_TIME", PART_TIME: "PART_TIME", CONTRACT: "CONTRACTOR", INTERNSHIP: "INTERN", TEMPORARY: "TEMPORARY" }[job.employmentType], hiringOrganization: { "@type": "Organization", name: job.org.name }, jobLocation: { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: job.city, addressCountry: job.countryCode } }, url: `${appUrl()}/jobs/${job.slug}` } : null;
-  const Block = ({ title, text }: { title: string; text: string }) => (text ? <section><h2 className="mb-2 text-xl font-semibold">{title}</h2><Lines text={text} /></section> : null);
   return (
     <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
       {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />}

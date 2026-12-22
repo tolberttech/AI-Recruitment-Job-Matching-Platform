@@ -6,7 +6,7 @@ import { db } from "./db";
 import { AppError, notFound } from "./errors";
 import { extractText, MAX_FILE, type FileType } from "./extract";
 import { runAi, asData } from "./ai/run";
-import { embedProfile } from "./ai/embeddings";
+import { embed, embedProfile } from "./ai/embeddings";
 import { profileParts, type FullProfile } from "./matching";
 import { newKey, storage } from "./storage";
 
@@ -221,4 +221,29 @@ export async function exportAccount(userId: string) {
       memberships: { select: { role: true, org: { select: { name: true } } } },
     },
   });
+}
+
+export interface CandidateQuery { q?: string; country?: string; skills?: string[]; level?: string; page?: number }
+const PER_PAGE = 20;
+/** Employer search over candidates who chose to be found. Only job-related text is searched, so results cannot reveal hidden contact details. */
+export async function searchCandidates(orgId: string, s: CandidateQuery) {
+  const page = Math.max(1, s.page ?? 1), keys = (s.skills ?? []).map((k) => normaliseSkill(k).key).filter(Boolean);
+  const level = (EDUCATION_ORDER as readonly string[]).indexOf(s.level ?? "");
+  let ranked: string[] | null = null;
+  if (s.q?.trim()) {
+    const e = await embed(s.q), like = `%${s.q.trim().replace(/[\\%_]/g, "\\$&")}%`, floor = e.model.startsWith("local") ? 0.12 : 0.25;
+    ranked = (await db.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM (SELECT c."id", (ts_rank(to_tsvector('english', c."searchText"), websearch_to_tsquery('english', ${s.q})) * 2 + CASE WHEN c."headline" ILIKE ${like} THEN 1 ELSE 0 END)::float8
+          + CASE WHEN c."embeddingModel" = ${e.model} THEN 1 - (c."embedding" <=> ${e.vector}::vector) ELSE 0 END AS rank,
+          (to_tsvector('english', c."searchText") @@ websearch_to_tsquery('english', ${s.q}) OR c."headline" ILIKE ${like} OR (c."embeddingModel" = ${e.model} AND 1 - (c."embedding" <=> ${e.vector}::vector) > ${floor}::float8)) AS hit
+        FROM "CandidateProfile" c WHERE c."published" AND c."visibility" = 'SEARCHABLE') t WHERE hit ORDER BY rank DESC LIMIT 500`).map((r) => r.id);
+  }
+  const rows = await db.candidateProfile.findMany({
+    where: { published: true, visibility: "SEARCHABLE", user: { status: "ACTIVE" }, ...(ranked ? { id: { in: ranked } } : {}), ...(s.country ? { countryCode: s.country } : {}), ...(level > 0 ? { educations: { some: { level: { in: EDUCATION_ORDER.slice(level) } } } } : {}), AND: keys.map((key) => ({ skills: { some: { key } } })) },
+    select: { id: true }, orderBy: { updatedAt: "desc" },
+  });
+  const ids = rows.map((r) => r.id);
+  if (ranked) ids.sort((a, b) => ranked.indexOf(a) - ranked.indexOf(b));
+  const cards = await Promise.all(ids.slice((page - 1) * PER_PAGE, page * PER_PAGE).map((id) => candidateForOrg(orgId, id)));
+  return { cards, total: ids.length, pages: Math.ceil(ids.length / PER_PAGE), page };
 }

@@ -127,8 +127,8 @@ const regions = new Intl.DisplayNames("en", { type: "region" });
 export const countryName = (c: string | null | undefined) => { try { return c ? regions.of(c) ?? c : ""; } catch { return c ?? ""; } };
 
 type Prof = { summary: string; skills: string[]; experiences: { id: string; title: string; company: string; location: string; startDate: Date | null; endDate: Date | null; current: boolean; description: string }[]; educations: { id: string; degree: string; institution: string; level: keyof typeof EDUCATION; startYear: number | null; endYear: number | null }[]; certifications: { id: string; name: string; issuer: string; year: number | null }[]; languages: { id: string; name: string; level: string }[]; projects: { id: string; name: string; url: string; description: string }[] };
+const H = ({ children }: { children: ReactNode }) => <h3 className="mb-2 font-semibold">{children}</h3>;
 export function ProfileView({ p }: { p: Prof }) {
-  const H = ({ children }: { children: ReactNode }) => <h3 className="mb-2 font-semibold">{children}</h3>;
   return (
     <div className="grid gap-6 text-sm">
       {p.summary && <p>{p.summary}</p>}
