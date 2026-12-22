@@ -1,4 +1,4 @@
-import { findSkills, skillKey } from "./skills";
+import { findSkills, impliedSkills, skillKey } from "./skills";
 
 const STOP = new Set("a an and are as at be been by for from has have in into is it its of on or that the their this to was were will with we you your our they who which all any other including etc able ability must should can may within across under per new work working role job candidate team company organisation organization years year experience strong good excellent required requirements responsibilities duties".split(" "));
 
@@ -21,6 +21,9 @@ function hash(s: string) {
   return h >>> 0;
 }
 
+// Job titles people search for, tied to the skill they stand for. Used for search only.
+const ROLES: [RegExp, string][] = [[/\b(accountant|finance officer|accounts)\b/i, "accounting"], [/\bnurses?\b/i, "nursing"], [/\bteachers?\b/i, "teaching"], [/\bdrivers?\b/i, "driving"], [/\b(developer|programmer|software engineer)s?\b/i, "javascript"], [/\brecruiters?\b/i, "recruitment"], [/\b(salesperson|sales (rep|agent|officer))/i, "sales"], [/\b(agronomist|farm manager)s?\b/i, "agronomy"], [/\belectricians?\b/i, "electrical installation"], [/\b(chef|cook)s?\b/i, "cooking"]];
+
 /**
  * Dependency-free text vector: hashed words, word pairs and recognised skills.
  * It captures shared vocabulary (including skill synonyms), not deep meaning.
@@ -34,7 +37,12 @@ export function localEmbedding(text: string): number[] {
     add(w, 1);
     if (i) add(`${t[i - 1]}_${w}`, 0.6);
   });
-  for (const s of findSkills(text)) add(`skill:${skillKey(s)}`, 2.5);
+  const skills = new Set(findSkills(text).map(skillKey));
+  for (const [role, skill] of ROLES) if (role.test(text)) skills.add(skill);
+  for (const s of skills) {
+    add(`skill:${s}`, 2.5);
+    for (const i of impliedSkills(s)) add(`skill:${i}`, 1.5);
+  }
   const v = new Array<number>(EMBEDDING_DIM).fill(0);
   for (const [k, c] of counts) {
     const h = hash(k);

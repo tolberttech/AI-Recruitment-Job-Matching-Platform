@@ -133,10 +133,10 @@ describe("jobs", () => {
   it("searches by keyword, meaning and filters; hides suspended employers", async () => {
     const e = await employer();
     await liveJob(e);
-    await liveJob(e, { title: "Truck Driver", description: "Drive heavy vehicles between the mine and the port following every road safety rule.", responsibilities: "", requiredSkills: "Driving", city: "Buchanan" });
+    await liveJob(e, { title: "Truck Driver", description: "Drive heavy vehicles between the mine and the port following every road safety rule.", responsibilities: "", requiredSkills: "Driving", preferredSkills: "", city: "Buchanan" });
     const t = async (s: object) => (await jobs.searchJobs(jobs.searchSchema.parse(s))).jobs.map((x) => x.title);
     expect(await t({ q: "finance" })).toEqual(["Senior Finance Officer"]);
-    expect(await t({ q: "accountant bookkeeping payroll for charity", mode: "semantic" })).toContain("Senior Finance Officer");
+    expect(await t({ q: "accountant bookkeeping payroll for charity", mode: "semantic" })).toEqual(["Senior Finance Officer"]);
     expect(await t({ q: "accountant bookkeeping payroll for charity" })).toEqual([]);
     expect(await t({ city: "buchanan" })).toEqual(["Truck Driver"]);
     expect(await t({ skills: "quick books" })).toEqual(["Senior Finance Officer"]);

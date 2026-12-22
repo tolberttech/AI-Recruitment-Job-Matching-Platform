@@ -74,6 +74,8 @@ export function normaliseSkill(input: string): { name: string; key: string } {
 /** True when having `have` is partial evidence for `want` (either direction of the vocabulary). */
 export const isRelatedSkill = (have: string, want: string) => !!implied.get(have)?.has(want) || !!implied.get(want)?.has(have);
 
+export const impliedSkills = (key: string) => [...(implied.get(key) ?? [])];
+
 // Short or everyday words that need more context than a bare mention in prose.
 const AMBIGUOUS = new Set(["node", "spring", "sage", "meal", "ts", "hr", "excel", "research", "training", "sales", "driving", "leadership", "communications", "audit", "rails", "purchasing", "interpretation", "cooking", "swift", "git", "agile", "wash", "guarding", "surveying", "reconciliation"]);
 const CASED: Record<string, RegExp> = {
