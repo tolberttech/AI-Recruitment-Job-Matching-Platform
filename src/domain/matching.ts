@@ -95,6 +95,8 @@ export interface MatchResult {
   confidence: number;
 }
 
+/** Highest score when a job lists required skills and the profile shows none of them, not even related ones. */
+export const NO_SKILLS_CAP = 39;
 const MONTH = 1000 * 60 * 60 * 24 * 30.4375;
 
 /** Total years covered by date ranges, counting overlapping jobs once. */
@@ -146,7 +148,7 @@ export function scoreMatch(c: MatchCandidate, j: MatchJob, weights: Weights = DE
   const skillScore = !req.length && !pref.length ? null : !pref.length ? avg(req) : !req.length ? avg(pref) : avg(req) * 0.8 + avg(pref) * 0.2;
   add("skills", skillScore, [...req, ...pref].filter((s) => s.value).map((s) => s.note), [
     ...missingSkills.map((s) => `No evidence of ${s} (required)`),
-    ...pref.filter((s) => !s.value).map((s) => `No evidence of ${s} (preferred)`),
+    ...pref.filter((s) => !s.value).map((s) => `No evidence of ${s.name} (preferred)`),
   ]);
 
   // Experience: full credit for relevant years, half for other work
@@ -236,7 +238,10 @@ export function scoreMatch(c: MatchCandidate, j: MatchJob, weights: Weights = DE
   const usable = factors.filter((f) => f.score !== null && f.weight > 0);
   const totalWeight = factors.reduce((s, f) => s + f.weight, 0);
   const usedWeight = usable.reduce((s, f) => s + f.weight, 0);
-  const score = usedWeight ? Math.round((usable.reduce((s, f) => s + f.score! * f.weight, 0) / usedWeight) * 100) : 0;
+  const raw = usedWeight ? Math.round((usable.reduce((s, f) => s + f.score! * f.weight, 0) / usedWeight) * 100) : 0;
+  // Location, education and preferences alone cannot make someone a match for a job whose skills they do not show.
+  const capped = (weights.skills ?? 0) > 0 && req.length > 0 && req.every((s) => s.value === 0) && raw > NO_SKILLS_CAP;
+  const score = capped ? NO_SKILLS_CAP : raw;
 
   const by = (k: FactorKey) => factors.find((f) => f.key === k)!;
   const missingRequirements = [
@@ -245,6 +250,7 @@ export function scoreMatch(c: MatchCandidate, j: MatchJob, weights: Weights = DE
     ...(["education", "certifications", "languages"] as const).flatMap((k) => ((by(k).score ?? 1) < 1 ? by(k).gaps : [])),
   ];
   const reasons: string[] = [];
+  if (capped) reasons.push(`None of the required skills are shown, so the score is limited to ${NO_SKILLS_CAP}%`);
   if (matchedSkills.length) reasons.push(`Matches ${matchedSkills.length} of ${req.length + pref.length} listed skills: ${matchedSkills.slice(0, 5).join(", ")}`);
   if (relevant.length && relevantYears) reasons.push(`${plural(relevantYears)} of relevant experience, including ${relevant[0].title}`);
   if ((by("education").score ?? 0) === 1) reasons.push(`Meets the education requirement with ${best!.label}`);

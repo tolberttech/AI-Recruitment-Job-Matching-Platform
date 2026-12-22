@@ -1,0 +1,34 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env: { POSTGRES_USER: app, POSTGRES_PASSWORD: app, POSTGRES_DB: ata }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U app -d ata" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://app:app@localhost:5432/ata
+      TEST_DATABASE_URL: postgresql://app:app@localhost:5432/ata_test
+      E2E_DATABASE_URL: postgresql://app:app@localhost:5432/ata_e2e
+      PGPASSWORD: app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: for d in ata_test ata_e2e; do createdb -h localhost -U app $d; done
+      - run: npm run typecheck && npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - run: npm audit --audit-level=high

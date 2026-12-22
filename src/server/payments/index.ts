@@ -116,7 +116,7 @@ const flutterwave: Gateway = {
 
 /** For countries no gateway covers: the customer sends money, an administrator matches the transaction ID. */
 const mobileMoney: Gateway = {
-  id: "mobile_money", label: "Mobile money (confirmed by our team)", currencies: "any",
+  id: "mobile_money", label: "Mobile money transfer", currencies: "any",
   configured: () => !!process.env.MOBILE_MONEY_INSTRUCTIONS,
   checkout: async (p) => ({ url: `/billing/manual?reference=${p.reference}` }),
 };

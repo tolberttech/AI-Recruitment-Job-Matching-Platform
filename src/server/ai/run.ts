@@ -42,9 +42,14 @@ export async function runAi<T>(o: {
 
   const { limits } = await entitlements(o.billTo);
   const key = { subject: subjectKey(o.billTo), metric: "ai", period: period() };
-  const used = await db.usageCounter.findUnique({ where: { subject_metric_period: key } });
-  if (!within(limits.aiCredits, used?.count ?? 0)) return local(limits.aiCredits ? "This month's AI credits are used up. The built-in engine was used." : undefined);
   if (await overBudget()) return local("The built-in engine was used.");
+  // Take the credit before calling, so parallel requests cannot exceed the plan. It is given back on failure.
+  const { count } = await db.usageCounter.upsert({ where: { subject_metric_period: key }, create: { ...key, count: 1 }, update: { count: { increment: 1 } } });
+  const refund = () => db.usageCounter.update({ where: { subject_metric_period: key }, data: { count: { decrement: 1 } } });
+  if (!within(limits.aiCredits, count - 1)) {
+    await refund();
+    return local(limits.aiCredits ? "This month's AI credits are used up. The built-in engine was used." : undefined);
+  }
 
   const t0 = Date.now();
   const log = (ok: boolean, model: string, inputTokens = 0, outputTokens = 0) =>
@@ -57,10 +62,10 @@ export async function runAi<T>(o: {
   try {
     const r = await provider.generate({ system: `${GUARDRAILS}\n\nTask: ${o.task}`, prompt: o.prompt, schema: o.schema, maxTokens: o.maxTokens });
     await log(true, r.model, r.inputTokens, r.outputTokens);
-    await db.usageCounter.upsert({ where: { subject_metric_period: key }, create: { ...key, count: 1 }, update: { count: { increment: 1 } } });
     return { data: r.data, engine: `${provider.id}:${r.model}` };
   } catch (e) {
     console.error(`[ai] ${o.feature} failed:`, (e as Error).message);
+    await refund();
     await log(false, provider.model);
     return local("The AI service was unavailable, so the built-in engine was used.");
   }

@@ -53,7 +53,7 @@ export async function jobsForCandidate(profileId: string, limit = 20, since?: Da
     getDefaultWeights(),
   ]);
   const c = toMatchCandidate(p);
-  return jobs.map((job) => ({ job, match: scoreMatch(c, toMatchJob(job), weightsFor(job, w)) })).sort((a, b) => b.match.score - a.match.score).slice(0, limit);
+  return jobs.map((job) => ({ job, match: scoreMatch(c, toMatchJob(job), weightsFor(job, w)) })).filter((x) => x.match.score >= 40).sort((a, b) => b.match.score - a.match.score).slice(0, limit);
 }
 
 /** Discoverable candidates for a job. Private profiles are never read. */

@@ -58,6 +58,16 @@ describe("matching", () => {
     expect(scoreMatch(c, job, { ...zero, languages: 100 }, now).score).toBe(100);
     expect(weightsSchema.safeParse(zero).success).toBe(false);
   });
+  it("limits the score and says so when no required skill is shown", () => {
+    const r = scoreMatch({ ...candidate, skills: ["Welding"], experiences: [] }, { ...job, minYears: 0 }, { ...DEFAULT_WEIGHTS, skills: 1, education: 100 }, now);
+    expect(r.score).toBe(39);
+    expect(r.reasons[0]).toContain("None of the required skills");
+  });
+  it("names every missing skill in plain text", () => {
+    const r = scoreMatch({ ...candidate, skills: [] , experiences: [] }, { ...job, preferredSkills: ["Power BI"] }, DEFAULT_WEIGHTS, now);
+    expect(r.factors[0].gaps).toContain("No evidence of Power BI (preferred)");
+    expect(JSON.stringify(r)).not.toContain("[object");
+  });
   it("cannot be influenced by personal characteristics", () => {
     const extra = { ...candidate, name: "X", gender: "F", age: 60, religion: "Y", nationality: "Z", photo: "p" };
     expect(scoreMatch(extra, job, DEFAULT_WEIGHTS, now)).toEqual(scoreMatch(candidate, job, DEFAULT_WEIGHTS, now));

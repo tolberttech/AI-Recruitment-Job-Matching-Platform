@@ -193,7 +193,9 @@ export async function searchJobs(raw: JobSearch, since?: Date) {
 export async function similarJobs(id: string, take = 4) {
   const rows = await db.$queryRaw<{ id: string }[]>`
     SELECT b."id" FROM "Job" a JOIN "Job" b ON b."id" <> a."id" AND b."embeddingModel" = a."embeddingModel" JOIN "Organization" o ON o."id" = b."orgId" AND o."status" = 'ACTIVE'
-    WHERE a."id" = ${id} AND b."status" = 'PUBLISHED' AND b."expiresAt" > now() ORDER BY a."embedding" <=> b."embedding" LIMIT ${take}`;
+    WHERE a."id" = ${id} AND b."status" = 'PUBLISHED' AND b."expiresAt" > now() 
+      AND (1 - (a."embedding" <=> b."embedding") > 0.3 OR (a."category" <> '' AND a."category" = b."category"))
+    ORDER BY a."embedding" <=> b."embedding" LIMIT ${take}`;
   const jobs = await db.job.findMany({ where: { id: { in: rows.map((r) => r.id) } }, include: jobCard });
   return rows.flatMap((r) => jobs.find((j) => j.id === r.id) ?? []);
 }

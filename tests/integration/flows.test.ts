@@ -4,6 +4,8 @@ import { createCanvas } from "@napi-rs/canvas";
 import { PDFDocument } from "pdf-lib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/server/db";
+import { z } from "zod";
+import { runAi } from "@/server/ai/run";
 import { setAiProvider, type AiProvider } from "@/server/ai/provider";
 import * as admin from "@/server/admin";
 import * as apps from "@/server/applications";
@@ -92,6 +94,15 @@ describe("external AI", () => {
     expect(await db.aiUsage.count({ where: { ok: true } })).toBe(2);
     // Two credits are now used, so the next run falls back.
     expect((await cand.analyseCv(c.user.id, d.id)).engine).toBe("local");
+  });
+  it("cannot exceed the plan with parallel requests, and returns credits for failed calls", async () => {
+    const e = await employer();
+    const call = () => runAi({ feature: "insights", userId: e.user.id, billTo: { orgId: e.org.id }, schema: z.object({ a: z.string() }), task: "t", prompt: "p", local: () => ({ a: "local" }) });
+    setAiProvider({ id: "bad", model: "m", generate: async () => { throw new Error("down"); } });
+    await Promise.all([call(), call(), call()]);
+    setAiProvider({ id: "fake", model: "m", generate: async ({ schema }) => ({ data: schema.parse({ a: "ai" }), model: "m", inputTokens: 1, outputTokens: 1 }) });
+    const r = await Promise.all(Array.from({ length: 9 }, call));
+    expect(r.filter((x) => x.engine === "fake:m")).toHaveLength(5);
   });
   it("falls back when the provider fails and drops quotes the candidate never wrote", async () => {
     const e = await employer(), c = await candidate(), j = await liveJob(e), a = await applyTo(c, j.id);

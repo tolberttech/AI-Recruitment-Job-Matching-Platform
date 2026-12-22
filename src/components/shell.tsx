@@ -19,7 +19,7 @@ const NAV = {
 export type NavKind = keyof typeof NAV;
 
 export const Brand = () => (
-  <Link href="/" className="inline-flex items-center gap-2 font-display text-lg font-semibold tracking-tight">
+  <Link href="/" className="inline-flex items-center gap-2 font-display text-lg font-semibold tracking-tight whitespace-nowrap max-[400px]:text-base">
     <svg viewBox="0 0 24 24" className="size-6" aria-hidden><rect x="1" y="14" width="5" height="9" rx="1.5" className="fill-primary/45" /><rect x="9.5" y="8" width="5" height="15" rx="1.5" className="fill-primary/75" /><rect x="18" y="1" width="5" height="22" rx="1.5" className="fill-sun" /></svg>
     AI Talent Africa
   </Link>

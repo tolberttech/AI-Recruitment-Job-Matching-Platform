@@ -9,10 +9,10 @@ export default async function PublicLayout({ children }: { children: React.React
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b bg-card">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-2 gap-y-2 px-4 py-3 sm:gap-x-6 sm:px-6">
           <Brand />
           <nav aria-label="Site" className="order-last flex w-full gap-5 text-sm sm:order-none sm:w-auto">{links.map(([h, t]) => <Link key={h} href={h} className="text-muted-foreground hover:text-foreground">{t}</Link>)}</nav>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex items-center sm:gap-2">
             <ThemeToggle />
             {user ? <Button asChild size="sm"><Link href={homeFor(user)}>Dashboard</Link></Button> : <><Button asChild size="sm" variant="ghost"><Link href="/login">Sign in</Link></Button><Button asChild size="sm"><Link href="/register">Register</Link></Button></>}
           </div>
